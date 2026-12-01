@@ -58,7 +58,8 @@ Note that in these `.tar` files, we have pairs of `.json` and `.png` files; each
 
 There are several libraries supporting the WebDataset format:
 
-- `webdataset` for Python3 (includes the `wids` library), this repository
+- `webdataset` for Python3, this repository, implementing `IterableDataset`
+- [wids](https://github.com/webdataset/wids), implementing a standard PyTorch indexed dataset interface
 - [Webdataset.jl](https://github.com/webdataset/WebDataset.jl) a Julia implementation
 - [tarp](https://github.com/webdataset/tarp), a Golang implementation and command line tool
 - Ray Data sources and sinks
@@ -219,7 +220,11 @@ batch[0].shape, batch[1].shape
 
 # The `wids` Library for Indexed WebDatasets
 
-Installing the `webdataset` library installs a second library called `wids`. This library provides fully indexed/random access to the same datasets that `webdataset` accesses using iterators/streaming.
+[WIDS](https://github.com/webdataset/wids) provides indexed access to the same datasets that `webdataset` streams. Install it separately in an environment with PyTorch:
+
+```sh
+python -m pip install wids
+```
 
 Like the `webdataset` library, `wids` is high scalable and provides efficient access to very large datasets. Being indexed, it is easily backwards compatible with existing data pipelines based on indexed dataset, including precise epochs for multinode training. The library comes with its own `ChunkedSampler` and `DistributedChunkedSampler` classes, which provided shuffling accross nodes while still preserving enough locality of reference for efficient training.
 
@@ -265,10 +270,10 @@ plt.imshow(sample[".jpg"])
     
 
 
-There are several examples of how to use `wids` in the [examples](examples) directory.
+The [WIDS examples](https://github.com/webdataset/wids/tree/main/examples) show how to use indexed shards for training.
 
-- [train-resnet50-wids](examples/out/train-resnet50-wids.ipynb) shows how to train a ResNet-50 model on ImageNet using `wids`
-- [train-resnet50-multiray-wids](examples/out/train-resnet50-multiray-wids.ipynb) shows how to train a ResNet-50 model on ImageNet using multiple nodes
+- [train-resnet50-wids](https://github.com/webdataset/wids/blob/main/examples/train-resnet50-wids.ipynb) shows how to train a ResNet-50 model on ImageNet using `wids`
+- [train-resnet50-multiray-wids](https://github.com/webdataset/wids/blob/main/examples/train-resnet50-multiray-wids.ipynb) shows how to train a ResNet-50 model on ImageNet using multiple nodes
 
 Note that the APIs between `webdataset` and `wids` are not fully consistent:
 
