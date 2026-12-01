@@ -740,15 +740,18 @@ def dict2tuple(d):
 
 def default_collation_fn(samples, combine_tensors=True, combine_scalars=True):
     """
-    Take a collection of samples (dictionaries or tuples) and create a batch.
+    Combine the corresponding fields of several samples into a batch.
 
     Args:
-        samples (list): List of samples to be batched.
+        samples (list): A nonempty list of dictionaries with the same keys,
+            or lists or tuples with the same number of fields.
         combine_tensors (bool): Whether to combine tensor-like objects into batches.
         combine_scalars (bool): Whether to combine scalar values into numpy arrays.
 
     Returns:
-        list: A batch of samples.
+        dict or tuple: For dictionary samples, a dictionary of batched values
+            keyed by the original field names. For list or tuple samples, a
+            tuple of batched values in the original field order.
     """
     rows = [tuple2dict(x) for x in samples]
     keys = set(rows[0].keys())
