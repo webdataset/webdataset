@@ -69,7 +69,8 @@ Note that in these `.tar` files, we have pairs of `.json` and `.png` files; each
 
 There are several libraries supporting the WebDataset format:
 
-- `webdataset` for Python3 (includes the `wids` library), this repository
+- `webdataset` for Python3, this repository, implementing `IterableDataset`
+- [wids](https://github.com/webdataset/wids), implementing a standard PyTorch indexed dataset interface
 - [Webdataset.jl](https://github.com/webdataset/WebDataset.jl) a Julia implementation
 - [tarp](https://github.com/webdataset/tarp), a Golang implementation and command line tool
 - Ray Data sources and sinks
