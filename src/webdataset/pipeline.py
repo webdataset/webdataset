@@ -7,6 +7,15 @@ from .pytorch import DataLoader, IterableDataset
 from .utils import PipelineStage
 
 
+def _length(self) -> int:
+    return self.size
+
+
+def _restore_with_length(factory, args):
+    """Recreate the length-enabled instance before pickle restores its state."""
+    return add_length_method(factory(*args))
+
+
 def add_length_method(obj):
     """Add a length method to the given object.
 
@@ -17,13 +26,21 @@ def add_length_method(obj):
         The modified object with a new length method.
     """
 
-    def length(self):
-        return self.size
+    cls = type(obj)
+    if getattr(cls, "__len__", None) is _length:
+        return obj
+
+    def reduce_ex(self, protocol: int):
+        # Keep the constructor arguments and state, but give spawn the importable base class.
+        factory, args, *state = cls.__reduce_ex__(self, protocol)
+        if args and args[0] is type(self):
+            args = (cls, *args[1:])
+        return _restore_with_length, (factory, args), *state
 
     Combined = type(
-        obj.__class__.__name__ + "_Length",
-        (obj.__class__, IterableDataset),
-        {"__len__": length},
+        cls.__name__ + "_Length",
+        (cls, IterableDataset),
+        {"__len__": _length, "__reduce_ex__": reduce_ex},
     )
     obj.__class__ = Combined
     return obj

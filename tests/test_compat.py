@@ -136,6 +136,17 @@ def test_length():
     assert len(dsl3) == 19
 
 
+@pytest.mark.quick
+def test_length_pickle():
+    """Spawned workers must be able to restore a pipeline with an explicit length."""
+    ds = wds.WebDataset(local_data, shardshuffle=False).slice(3)
+    for n in (7, 11):
+        ds.with_length(n, silent=True)
+        ds = pickle.loads(pickle.dumps(ds))
+        assert len(ds) == n
+        assert len(list(ds.to_tuple("__key__"))) == 3
+
+
 def test_mock():
     """Test that MockDataset works as expected."""
     ds = wds.MockDataset((True, True), 193)
