@@ -781,15 +781,13 @@ def _batched(
     """
     batch = []
     for sample in data:
+        batch.append(sample)
         if len(batch) >= batchsize:
             if collation_fn is not None:
                 batch = collation_fn(batch)
             yield batch
             batch = []
-        batch.append(sample)
-    if len(batch) == 0:
-        return
-    elif len(batch) == batchsize or partial:
+    if batch and partial:
         if collation_fn is not None:
             batch = collation_fn(batch)
         yield batch

@@ -245,3 +245,84 @@ def test_default_collation_fn_torch():
         assert isinstance(r["a"], torch.Tensor)
         assert r["a"].shape == (2, 1)
         assert list(r["a"][:, 0]) == [1, 1]
+
+
+@pytest.mark.parametrize("partial", [True, False])
+@pytest.mark.parametrize("batchsize", [1, 2, 7])
+def test_batched_does_not_read_ahead(partial, batchsize):
+    import webdataset as wds
+
+    pulled = []
+
+    def source():
+        for i in range(3 * batchsize):
+            pulled.append(i)
+            yield (i,)
+
+    pipeline = wds.DataPipeline(source, wds.batched(batchsize, collation_fn=None, partial=partial))
+    batches = iter(pipeline)
+    assert pulled == []
+    assert next(batches) == [(i,) for i in range(batchsize)]
+    assert pulled == list(range(batchsize))
+    assert next(batches) == [(i,) for i in range(batchsize, 2 * batchsize)]
+    assert pulled == list(range(2 * batchsize))
+    batches.close()
+    assert pulled == list(range(2 * batchsize))
+
+
+def test_batched_returns_full_batch_before_upstream_failure():
+    import webdataset as wds
+
+    def source():
+        yield ("a",)
+        yield ("b",)
+        raise RuntimeError("source failed before next batch")
+
+    batches = iter(wds.DataPipeline(source, wds.batched(2, collation_fn=None)))
+    assert next(batches) == [("a",), ("b",)]
+    with pytest.raises(RuntimeError, match="source failed before next batch"):
+        next(batches)
+
+
+@pytest.mark.parametrize("size", [0, 1, 2, 4, 5, 8, 9])
+@pytest.mark.parametrize("batchsize", [1, 2, 4])
+@pytest.mark.parametrize("partial", [False, True])
+def test_batched_partition_and_collation(size, batchsize, partial):
+    seen = []
+
+    def collate(batch):
+        seen.append(batch)
+        return tuple(batch)
+
+    samples = list(range(size))
+    result = list(_batched(iter(samples), batchsize=batchsize, collation_fn=collate, partial=partial))
+    expected = [
+        tuple(samples[i : i + batchsize]) for i in range(0, size, batchsize) if partial or size - i >= batchsize
+    ]
+    assert result == expected
+    assert seen == list(map(list, expected))
+    assert len({id(batch) for batch in seen}) == len(seen)
+
+
+def test_batched_local_shard_pipeline_no_extra_decode():
+    import webdataset as wds
+    from tests.conftest import local_data
+
+    processed = []
+
+    def observe(sample):
+        processed.append(sample["__key__"])
+        return (sample["__key__"],)
+
+    dataset = wds.DataPipeline(
+        wds.SimpleShardList(local_data),
+        wds.tarfile_to_samples(),
+        wds.map(observe),
+        wds.batched(7, collation_fn=None),
+    )
+    batches = iter(dataset)
+    first = next(batches)
+    assert len(first) == 7
+    assert [sample[0] for sample in first] == processed
+    batches.close()
+    assert len(processed) == 7
