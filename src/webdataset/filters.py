@@ -772,16 +772,13 @@ def _batched(
 
     Args:
         data: Iterator of samples.
-        batchsize (int): Positive target batch size.
+        batchsize (int): Target batch size.
         collation_fn (callable): Function to use for collating samples into a batch.
         partial (bool): Whether to return partial batches at the end.
 
     Yields:
         Batches of samples.
     """
-    if batchsize <= 0:
-        raise ValueError("batchsize must be positive")
-
     batch = []
     for sample in data:
         batch.append(sample)

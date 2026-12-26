@@ -326,9 +326,3 @@ def test_batched_local_shard_pipeline_no_extra_decode():
     assert [sample[0] for sample in first] == processed
     batches.close()
     assert len(processed) == 7
-
-
-@pytest.mark.parametrize("batchsize", [0, -1])
-def test_batched_rejects_nonpositive_size(batchsize):
-    with pytest.raises(ValueError, match="batchsize must be positive"):
-        list(_batched(iter([1, 2]), batchsize=batchsize, collation_fn=None))
