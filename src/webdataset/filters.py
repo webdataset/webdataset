@@ -1106,7 +1106,8 @@ class LMDBCached(PipelineStage):
     A pipeline stage that caches its output in an LMDB database.
 
     This stage will cache all samples that pass through it in an LMDB database,
-    allowing subsequent iterations to use the cached data instead of recomputing it.
+    allowing subsequent iterations to replay the stream in input order, including
+    samples with repeated __key__ values.
     """
 
     def __init__(self, fname, map_size=1e12, pickler=pickle, chunksize=500):
@@ -1146,6 +1147,11 @@ class LMDBCached(PipelineStage):
             for key, sample in samples:
                 txn.put(key.encode(), self.pickler.dumps(sample))
 
+    @staticmethod
+    def _sample_key(index: int) -> str:
+        # Keep adjacent samples together in LMDB's lexicographic key order.
+        return f"{index:020d}"
+
     def run(self, source):
         """
         Run the caching process on the input source.
@@ -1161,15 +1167,23 @@ class LMDBCached(PipelineStage):
         """
         if self.is_complete():
             with self.db.begin(write=False) as txn:
-                for key, value in txn.cursor():
-                    if key == b"_":
-                        continue
-                    yield self.pickler.loads(value)
+                marker = txn.get(b"_")
+                if marker.startswith(b"count:"):
+                    # Ignore any tail left by a longer, interrupted pass.
+                    for i in range(int(marker.removeprefix(b"count:"))):
+                        yield self.pickler.loads(txn.get(self._sample_key(i).encode()))
+                else:
+                    # Older caches used sample keys and a b"1" completion marker.
+                    for key, value in txn.cursor():
+                        if key != b"_":
+                            yield self.pickler.loads(value)
         else:
             buffer = []
-            for i, sample in enumerate(source):
-                key = (isinstance(sample, dict) and sample.get("__key__")) or str(i)
-                buffer.append((key, sample))
+            count = 0
+            for sample in source:
+                # A sample's __key__ can repeat across shards or resampled draws.
+                buffer.append((self._sample_key(count), sample))
+                count += 1
                 if len(buffer) >= self.chunksize:
                     self.add_samples(buffer)
                     buffer = []
@@ -1177,4 +1191,4 @@ class LMDBCached(PipelineStage):
             if len(buffer) > 0:
                 self.add_samples(buffer)
             with self.db.begin(write=True) as txn:
-                txn.put(b"_", b"1")
+                txn.put(b"_", f"count:{count}".encode())
