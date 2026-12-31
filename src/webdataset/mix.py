@@ -7,6 +7,7 @@
 """Classes for mixing samples from multiple sources."""
 
 import random
+from bisect import bisect_left
 
 import numpy as np
 
@@ -95,16 +96,18 @@ def random_samples(sources, probs=None, longest=False):
     else:
         probs = list(probs)
     while len(sources) > 0:
-        cum = (np.array(probs) / np.sum(probs)).cumsum()
-        r = random.random()
-        i = np.searchsorted(cum, r)
-        try:
-            yield next(sources[i])
-        except StopIteration:
-            if longest:
+        # The distribution only changes when a source is removed.
+        cum = (np.array(probs) / np.sum(probs)).cumsum().tolist()
+        cum[-1] = 1.0  # Rounding can leave the last boundary just below one.
+        while True:
+            i = bisect_left(cum, random.random())
+            try:
+                yield next(sources[i])
+            except StopIteration:
+                if not longest:
+                    return
                 del sources[i]
                 del probs[i]
-            else:
                 break
 
 
