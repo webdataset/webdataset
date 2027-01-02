@@ -195,7 +195,7 @@ def repeatedly(
         nepochs (int, optional): Number of epochs to repeat. Defaults to None.
         nbatches (int, optional): Number of batches to yield. Defaults to None.
         nsamples (int, optional): Number of samples to yield. Defaults to None.
-        batchsize (Callable[..., int], optional): Function to guess batch size. Defaults to guess_batchsize.
+        batchsize (Callable[..., int], optional): Number of samples per yielded batch. Defaults to guess_batchsize.
 
     Yields:
         Any: Samples from the source iterator.
@@ -210,7 +210,7 @@ def repeatedly(
             if nbatches is not None and batch >= nbatches:
                 return
             if nsamples is not None:
-                total += guess_batchsize(sample)
+                total += batchsize(sample)
                 if total >= nsamples:
                     return
         epoch += 1
